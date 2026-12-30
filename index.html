@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Darts Score Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main, #0b1120);
+            background-image: var(--bg-grad);
+            background-attachment: fixed;
+            color: #f8fafc;
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.3s ease;
+        }
+        /* ==================== THEMES ==================== */
+        body[data-theme="broadcast"] {
+            --bg-main: #0f3d56;
+            --bg-grad: radial-gradient(circle at 20% 10%, #0ea5e9 0%, #0f4c5c 45%, #0a2540 100%);
+            --card-bg: rgba(15, 23, 42, 0.84);
+            --card-border: rgba(56, 189, 248, 0.35);
+            --accent: #10b981;
+            --accent-bright: #34d399;
+        }
+        body[data-theme="pub"] {
+            --bg-main: #2d4a22;
+            --bg-grad: radial-gradient(circle at 50% 10%, #4d7c0f 0%, #2f4222 50%, #3b2314 100%);
+            --card-bg: rgba(33, 24, 15, 0.86);
+            --card-border: rgba(245, 158, 11, 0.42);
+            --accent: #f59e0b;
+            --accent-bright: #fbbf24;
+        }
+        body[data-theme="neon"] {
+            --bg-main: #2e1065;
+            --bg-grad: radial-gradient(circle at 80% 10%, #9333ea 0%, #4c1d95 45%, #1e1b4b 100%);
+            --card-bg: rgba(26, 9, 54, 0.84);
+            --card-border: rgba(34, 211, 238, 0.45);
+            --accent: #22d3ee;
+            --accent-bright: #67e8f9;
+        }
+
+        .fun-card {
+            background-color: var(--card-bg);
+            border: 2px solid var(--card-border);
+            backdrop-filter: blur(12px);
+        }
+
+        /* Chunky 3D tactile buttons */
+        .btn-3d {
+            transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(4px) scale(0.98);
+            box-shadow: 0 1px 0 0 rgba(0, 0, 0, 0.45) !important;
+        }
+
+        .btn-green {
+            background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+            box-shadow: 0 5px 0 0 #047857, 0 10px 20px rgba(16, 185, 129, 0.25);
+        }
+        .btn-slate {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            box-shadow: 0 5px 0 0 #0f172a;
+        }
+        .btn-blue {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            box-shadow: 0 5px 0 0 #0369a1;
+        }
+        .btn-amber {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            box-shadow: 0 5px 0 0 #b45309;
+        }
+        .btn-rose {
+            background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+            box-shadow: 0 5px 0 0 #be123c;
+        }
+        .btn-purple {
+            background: linear-gradient(180deg, #c084fc 0%, #7c3aed 100%);
+            box-shadow: 0 5px 0 0 #5b21b6;
+        }
+        .btn-dark {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            box-shadow: 0 5px 0 0 #020617;
+        }
+
+        /* Zoomed-in faded dartboard background */
+        .dartboard-bg {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .dartboard-bg svg {
+            width: 155vmax;
+            height: 155vmax;
+            opacity: 0.24;
+            filter: blur(0.4px);
+            transform: rotate(-12deg);
+        }
+        body[data-theme="pub"] .dartboard-bg svg { opacity: 0.26; }
+        body[data-theme="neon"] .dartboard-bg svg { opacity: 0.24; }
+
+        /* Bounce animation for active dart slot / checkout */
+        @keyframes popIn {
+            0% { transform: scale(0.92); opacity: 0.6; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.2s ease-out;
+        }
+    </style>
+</head>
+<body data-theme="broadcast" class="min-h-screen flex flex-col selection:bg-emerald-500 selection:text-white">
+
+    <!-- ==================== ZOOMED DARTBOARD BACKGROUND ==================== -->
+    <div class="dartboard-bg" aria-hidden="true">
+        <svg id="bgDartboardSvg" viewBox="-210 -210 420 420" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="sticky top-0 z-30 bg-slate-950/75 backdrop-blur-lg border-b border-white/10 px-4 py-3">
+        <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/25 text-2xl">
+                    🎯
+                </div>
+                <div>
+                    <h1 class="text-lg font-black tracking-tight text-white leading-tight">Darts Score Tracker</h1>
+                    <p class="text-[11px] font-extrabold text-emerald-400 uppercase tracking-wider" id="headerModeLabel">Match Setup</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openModal('themeModal')" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white border border-white/15 transition active:scale-95 flex items-center gap-1.5">
+                    <span>🎨</span><span class="hidden sm:inline">Theme</span>
+                </button>
+                <button onclick="openModal('rulesModal')" class="px-3.5 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white border border-white/15 transition active:scale-95 flex items-center gap-1.5">
+                    <span>📖</span><span class="hidden sm:inline">Rules</span>
+                </button>
+                <button id="btnUndo" onclick="undoLastThrow()" class="hidden px-3.5 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-xs font-extrabold text-amber-300 border border-amber-500/40 transition active:scale-95 flex items-center gap-1">
+                    <span>↩️</span><span class="hidden sm:inline">Undo</span>
+                </button>
+                <button id="btnEndGame" onclick="openModal('confirmResetModal')" class="hidden px-3.5 py-2.5 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-xs font-extrabold text-rose-300 border border-rose-500/40 transition active:scale-95">
+                    New
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== SETUP VIEW ==================== -->
+    <main id="setupView" class="relative z-10 flex-1 w-full max-w-2xl mx-auto px-4 py-6 sm:py-8 flex flex-col gap-5">
+        <div class="text-center space-y-1.5">
+            <h2 class="text-3xl sm:text-4xl font-black text-white tracking-tight">Ready to Throw? 🚀</h2>
+            <p class="text-sm sm:text-base font-medium text-slate-300">Pick a game, add your mates, and step up to the oche!</p>
+        </div>
+
+        <!-- Game Type Selector -->
+        <section class="fun-card rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center gap-2">
+                <span class="text-lg">🎮</span>
+                <label class="text-xs font-black uppercase tracking-wider text-slate-300">Pick Your Game</label>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="gameTypeGrid">
+                <button onclick="selectGameType('501')" data-type="501" class="game-type-btn btn-3d btn-green rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-slate-950 font-black">
+                    <span class="text-2xl">🏆</span>
+                    <span class="text-lg">501</span>
+                </button>
+                <button onclick="selectGameType('301')" data-type="301" class="game-type-btn btn-3d btn-slate rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-white font-black">
+                    <span class="text-2xl">⚡</span>
+                    <span class="text-lg">301</span>
+                </button>
+                <button onclick="selectGameType('21')" data-type="21" class="game-type-btn btn-3d btn-slate rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-white font-black">
+                    <span class="text-2xl">❤️</span>
+                    <span class="text-lg">21</span>
+                </button>
+                <button onclick="selectGameType('Cricket')" data-type="Cricket" class="game-type-btn btn-3d btn-slate rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-white font-black">
+                    <span class="text-2xl">🏏</span>
+                    <span class="text-lg">Cricket</span>
+                </button>
+                <button onclick="selectGameType('Round the Clock')" data-type="Round the Clock" class="game-type-btn btn-3d btn-slate col-span-2 sm:col-span-2 rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-white font-black">
+                    <span class="text-2xl">⏰</span>
+                    <span class="text-lg">Round the Clock</span>
+                </button>
+            </div>
+
+            <!-- Double Out Toggle -->
+            <div id="x01Options" class="pt-3 border-t border-white/10 space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                    <div>
+                        <p class="text-sm font-extrabold text-white">🎯 Double Out</p>
+                        <p class="text-xs text-slate-300">Finish on a double ring or bullseye</p>
+                    </div>
+                    <button id="toggleDoubleOut" onclick="toggleDoubleOut()" class="w-14 h-8 rounded-full bg-emerald-500 p-1 transition-colors flex items-center justify-end shadow-inner">
+                        <span class="w-6 h-6 rounded-full bg-white shadow-md"></span>
+                    </button>
+                </div>
+
+                <!-- Legs Selector -->
+                <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+                    <div>
+                        <p class="text-sm font-extrabold text-white">🏁 First to (Legs)</p>
+                        <p class="text-xs text-slate-300">Number of legs needed to win</p>
+                    </div>
+                    <div class="flex items-center gap-1.5" id="legsSelector">
+                        <button onclick="selectLegsToWin(1)" data-legs="1" class="legs-btn px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs transition active:scale-95">1</button>
+                        <button onclick="selectLegsToWin(2)" data-legs="2" class="legs-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-black text-xs transition active:scale-95">2</button>
+                        <button onclick="selectLegsToWin(3)" data-legs="3" class="legs-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-black text-xs transition active:scale-95">3</button>
+                        <button onclick="selectLegsToWin(5)" data-legs="5" class="legs-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-black text-xs transition active:scale-95">5</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Players Setup -->
+        <section class="fun-card rounded-3xl p-4 sm:p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">👥</span>
+                    <label class="text-xs font-black uppercase tracking-wider text-slate-300">Players (<span id="playerCountLabel">2</span>/6)</label>
+                </div>
+                <button id="btnAddPlayer" onclick="addPlayer()" class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-xs font-black text-emerald-300 transition active:scale-95">
+                    + Add Player
+                </button>
+            </div>
+            <div id="playerInputsList" class="space-y-2.5"></div>
+        </section>
+
+        <!-- Big Start Button -->
+        <button onclick="startGame()" class="btn-3d btn-green w-full py-5 rounded-3xl text-slate-950 font-black text-xl tracking-wide flex items-center justify-center gap-2.5">
+            <span>🎯</span>
+            <span>START MATCH</span>
+        </button>
+    </main>
+
+    <!-- ==================== ACTIVE GAME VIEW ==================== -->
+    <main id="gameView" class="hidden relative z-10 flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 flex flex-col gap-4">
+
+        <!-- Players Scoreboard Strip -->
+        <section id="scoreboard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></section>
+
+        <!-- Active Player Hero Card -->
+        <section class="fun-card rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[11px] font-black uppercase tracking-widest text-emerald-400">🔥 Throwing Now</p>
+                    <h3 id="activePlayerName" class="text-2xl sm:text-3xl font-black text-white truncate">Player 1</h3>
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-[11px] font-black uppercase tracking-widest text-slate-300" id="activeScoreLabel">Remaining</p>
+                    <p id="activePlayerScore" class="text-4xl sm:text-5xl font-black text-white tabular-nums leading-none">501</p>
+                </div>
+            </div>
+
+            <!-- 3 Dart Slots -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div id="dartSlot0" class="h-18 min-h-[72px] rounded-2xl bg-slate-950/80 border-2 border-white/10 flex flex-col items-center justify-center">
+                    <span class="text-[11px] font-extrabold text-slate-400 uppercase">Dart 1</span>
+                    <span class="text-base font-black text-slate-500">—</span>
+                </div>
+                <div id="dartSlot1" class="h-18 min-h-[72px] rounded-2xl bg-slate-950/80 border-2 border-white/10 flex flex-col items-center justify-center">
+                    <span class="text-[11px] font-extrabold text-slate-400 uppercase">Dart 2</span>
+                    <span class="text-base font-black text-slate-500">—</span>
+                </div>
+                <div id="dartSlot2" class="h-18 min-h-[72px] rounded-2xl bg-slate-950/80 border-2 border-white/10 flex flex-col items-center justify-center">
+                    <span class="text-[11px] font-extrabold text-slate-400 uppercase">Dart 3</span>
+                    <span class="text-base font-black text-slate-500">—</span>
+                </div>
+            </div>
+
+            <!-- Turn Total & Next Player -->
+            <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Turn:</span>
+                    <span id="currentTurnTotal" class="text-2xl font-black text-emerald-400 tabular-nums">0</span>
+                </div>
+                <button onclick="nextTurn()" class="btn-3d btn-slate px-5 py-3 rounded-2xl text-sm font-black text-white flex items-center gap-1.5">
+                    <span>Next Player</span>
+                    <span>➡️</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Large Checkout Tip Banner -->
+        <div id="checkoutBanner" class="hidden pop-in bg-gradient-to-r from-emerald-500/25 via-teal-500/25 to-emerald-500/25 border-2 border-emerald-400 rounded-3xl px-5 py-4 sm:py-5 flex flex-col sm:flex-row items-center justify-between gap-1 sm:gap-4 shadow-xl shadow-emerald-500/20">
+            <span class="text-sm sm:text-base font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                <span>💡</span><span>Checkout Tip</span>
+            </span>
+            <span id="checkoutText" class="text-2xl sm:text-4xl font-black text-white tracking-wider tabular-nums">T20 • T20 • D20</span>
+        </div>
+
+        <!-- TWO-STEP MANUAL INPUT MENU -->
+        <section class="fun-card rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
+            <!-- Step 1: Big Fun Hit Type Buttons -->
+            <div id="inputStep1" class="space-y-3">
+                <p class="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+                    <span>👇</span><span>Tap What You Hit</span>
+                </p>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <button onclick="selectHitType(1)" class="btn-3d btn-slate min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-white font-black">
+                        <span class="text-2xl">1️⃣</span>
+                        <span class="text-lg">Single</span>
+                    </button>
+                    <button onclick="selectHitType(2)" class="btn-3d btn-green min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-950 font-black">
+                        <span class="text-2xl">2️⃣</span>
+                        <span class="text-lg">Double</span>
+                    </button>
+                    <button onclick="selectHitType(3)" class="btn-3d btn-blue min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-950 font-black">
+                        <span class="text-2xl">3️⃣</span>
+                        <span class="text-lg">Treble</span>
+                    </button>
+                    <button onclick="recordThrow(25, '25', 25, 1)" class="btn-3d btn-amber min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-950 font-black">
+                        <span class="text-2xl">🟢</span>
+                        <span class="text-lg">Bull (25)</span>
+                    </button>
+                    <button onclick="recordThrow(50, 'BULL', 25, 2)" class="btn-3d btn-rose min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-white font-black">
+                        <span class="text-2xl">🎯</span>
+                        <span class="text-lg">Bullseye (50)</span>
+                    </button>
+                    <button onclick="recordThrow(0, 'MISS', 0, 0)" class="btn-3d btn-dark min-h-[86px] rounded-2xl flex flex-col items-center justify-center gap-1 text-slate-300 font-black">
+                        <span class="text-2xl">💨</span>
+                        <span class="text-lg">Miss (0)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Big Number Grid (1-20) -->
+            <div id="inputStep2" class="hidden space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <p id="step2Title" class="text-sm font-black uppercase tracking-wider text-emerald-300">Select Number (Single)</p>
+                    <button onclick="backToStep1()" class="btn-3d btn-slate px-4 py-2 rounded-xl text-sm font-black text-white">
+                        ← Back
+                    </button>
+                </div>
+                <div id="numberMenuGrid" class="grid grid-cols-4 sm:grid-cols-5 gap-2.5"></div>
+            </div>
+
+            <!-- Step 3: 3-Dart Confirmation -->
+            <div id="turnCompletePanel" class="hidden pop-in py-4 text-center space-y-4">
+                <div>
+                    <p class="text-xs font-black uppercase tracking-widest text-emerald-400">✅ 3 Darts Confirmed</p>
+                    <p class="text-5xl font-black text-white mt-1 tabular-nums"><span id="confirmedTurnScore">0</span> pts</p>
+                    <p id="confirmedTurnDarts" class="text-base font-extrabold text-slate-300 mt-1">— • — • —</p>
+                </div>
+                <button onclick="nextTurn()" class="btn-3d btn-green w-full min-h-[68px] rounded-2xl text-slate-950 font-black text-xl flex items-center justify-center gap-2">
+                    <span>Move to Next Player</span>
+                    <span>➡️</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== THEME MODAL ==================== -->
+    <div id="themeModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-white/15 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-xl font-black text-white">🎨 Choose Your Theme</h3>
+                <button onclick="closeModal('themeModal')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div id="toastInner" class="px-5 py-3 rounded-2xl bg-slate-900 border-2 border-emerald-400 shadow-2xl text-sm font-black text-white">
+            <span id="toastText">Scored!</span>
+        </div>
+    </div>
+
+    <!-- ==================== WINNER MODAL ==================== -->
+    <div id="winnerModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400/60 rounded-3xl max-w-sm w-full p-6 text-center space-y-5 shadow-2xl">
+            <div class="text-6xl">🏆</div>
+            <div>
+                <p class="text-xs font-black uppercase tracking-widest text-amber-400">Game Shot!</p>
+                <h2 id="winnerName" class="text-3xl font-black text-white mt-1">Player 1 Wins!</h2>
+                <p id="winnerStats" class="text-sm font-semibold text-slate-300 mt-1">Won in 15 darts</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="rematch()" class="btn-3d btn-green py-3.5 rounded-2xl text-slate-950 font-black text-sm">
+                    🔄 Rematch
+                </button>
+                <button onclick="returnToSetup()" class="btn-3d btn-slate py-3.5 rounded-2xl text-white font-black text-sm">
+                    🏠 Setup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRM RESET MODAL ==================== -->
+    <div id="confirmResetModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-white/15 rounded-3xl max-w-xs w-full p-5 text-center space-y-4 shadow-2xl">
+            <div class="text-4xl">⚠️</div>
+            <h3 class="text-xl font-black text-white">End Current Match?</h3>
+            <p class="text-xs font-medium text-slate-300">All scores from this match will be cleared.</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeModal('confirmResetModal')" class="btn-3d btn-slate py-3 rounded-2xl text-white font-black text-xs">Cancel</button>
+                <button onclick="returnToSetup()" class="btn-3d btn-rose py-3 rounded-2xl text-white font-black text-xs">End Game</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== RULES MODAL ==================== -->
+    <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-white/15 rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <h3 class="text-lg font-black text-white">📖 Game Rules</h3>
+                <button onclick="closeModal('rulesModal')" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold flex items-center justify-center">✕</button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-3 text-sm text-slate-300">
+                <div class="bg-slate-950/70 border border-white/10 rounded-2xl p-4 space-y-1">
+                    <h4 class="font-black text-emerald-400">🏆 501 & ⚡ 301</h4>
+                    <p class="text-xs leading-relaxed">Start at 501 (or 301) and subtract each turn to hit <strong class="text-white">exact 0</strong>. With Double Out on, your last dart must hit a double or bullseye (50).</p>
+                </div>
+                <div class="bg-slate-950/70 border border-white/10 rounded-2xl p-4 space-y-1">
+                    <h4 class="font-black text-emerald-400">❤️ 21 (Survival)</h4>
+                    <p class="text-xs leading-relaxed">Everyone starts with <strong class="text-white">3 lives</strong>. Beat 21 (or the previous player's turn score) or lose a life! Last player standing wins.</p>
+                </div>
+                <div class="bg-slate-950/70 border border-white/10 rounded-2xl p-4 space-y-1">
+                    <h4 class="font-black text-emerald-400">🏏 Cricket</h4>
+                    <p class="text-xs leading-relaxed">Close <strong class="text-white">15–20 and Bull (25)</strong> with 3 hits each. Extra hits on your closed numbers score points until everyone closes them.</p>
+                </div>
+                <div class="bg-slate-950/70 border border-white/10 rounded-2xl p-4 space-y-1">
+                    <h4 class="font-black text-emerald-400">⏰ Round the Clock</h4>
+                    <p class="text-xs leading-relaxed">Hit <strong class="text-white">1 to 20 in order</strong>, then finish on the <strong class="text-white">Bull</strong>. Singles, doubles, and trebles all count!</p>
+                </div>
+            </div>
+            <div class="px-5 py-3 border-t border-white/10 bg-slate-950/50">
+                <button onclick="closeModal('rulesModal')" class="btn-3d btn-green w-full py-3 rounded-2xl text-slate-950 font-black text-sm">Got It!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        const BOARD_ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+
+        const CHECKOUTS = {
+            170: "T20 • T20 • Bull", 167: "T20 • T19 • Bull", 164: "T20 • T18 • Bull",
+            161: "T20 • T17 • Bull", 160: "T20 • T20 • D20", 158: "T20 • T20 • D19",
+            157: "T20 • T19 • D20", 156: "T20 • T20 • D18", 155: "T20 • T19 • D19",
+            154: "T20 • T18 • D20", 153: "T20 • T19 • D18", 152: "T20 • T20 • D16",
+            151: "T20 • T17 • D20", 150: "T20 • T18 • D18", 149: "T20 • T19 • D16",
+            148: "T20 • T16 • D20", 147: "T20 • T17 • D18", 146: "T20 • T18 • D16",
+            145: "T20 • T15 • D20", 144: "T20 • T20 • D12", 143: "T20 • T17 • D16",
+            142: "T20 • T14 • D20", 141: "T20 • T19 • D12", 140: "T20 • T20 • D10",
+            139: "T20 • T13 • D20", 138: "T20 • T18 • D12", 137: "T20 • T19 • D10",
+            136: "T20 • T20 • D8",  135: "T20 • T17 • D12", 134: "T20 • T14 • D16",
+            133: "T20 • T19 • D8",  132: "Bull • Bull • D16", 131: "T20 • T13 • D16",
+            130: "T20 • T20 • D5",  129: "T19 • T16 • D12", 128: "T18 • T14 • D16",
+            127: "T20 • T17 • D8",  126: "T19 • T19 • D6",  125: "25 • T20 • D20",
+            124: "T20 • T16 • D8",  123: "T19 • T16 • D9",  122: "T18 • T20 • D4",
+            121: "T20 • T11 • D14", 120: "T20 • 20 • D20",  119: "T19 • T12 • D13",
+            118: "T20 • 18 • D20",  117: "T20 • 17 • D20",  116: "T20 • 16 • D20",
+            115: "T20 • 15 • D20",  114: "T20 • 14 • D20",  113: "T20 • 13 • D20",
+            112: "T20 • 20 • D16",  111: "T20 • 19 • D16",  110: "T20 • 18 • D16",
+            109: "T20 • 17 • D16",  108: "T20 • 16 • D16",  107: "T19 • 18 • D16",
+            106: "T20 • 14 • D16",  105: "T20 • 13 • D16",  104: "T18 • 18 • D16",
+            103: "T20 • 11 • D16",  102: "T20 • 10 • D16",  101: "T17 • 18 • D16",
+            100: "T20 • D20",       99: "T19 • 10 • D16",   98: "T20 • D19",
+            97: "T19 • D20",        96: "T20 • D18",        95: "T19 • D19",
+            94: "T18 • D20",        93: "T19 • D18",        92: "T20 • D16",
+            91: "T17 • D20",        90: "T20 • D15",        89: "T19 • D16",
+            88: "T20 • D14",        87: "T17 • D18",        86: "T18 • D16",
+            85: "T15 • D20",        84: "T20 • D12",        83: "T17 • D16",
+            82: "T14 • D20",        81: "T19 • D12",        80: "T20 • D10",
+            79: "T19 • D11",        78: "T18 • D12",        77: "T19 • D10",
+            76: "T20 • D8",         75: "T17 • D12",        74: "T14 • D16",
+            73: "T19 • D8",         72: "T16 • D12",        71: "T13 • D16",
+            70: "T18 • D8",         69: "T19 • D6",         68: "T20 • D4",
+            67: "T17 • D8",         66: "T10 • D18",        65: "25 • D20",
+            64: "T16 • D8",         63: "T13 • D12",        62: "T10 • D16",
+            61: "25 • D18",         60: "20 • D20",         59: "19 • D20",
+            58: "18 • D20",         57: "17 • D20",         56: "16 • D20",
+            55: "15 • D20",         54: "14 • D20",         53: "13 • D20",
+            52: "20 • D16",         51: "19 • D16",         50: "Bull",
+            49: "17 • D16",         48: "16 • D16",         47: "15 • D16",
+            46: "14 • D16",         45: "13 • D16",         44: "12 • D16",
+            43: "11 • D16",         42: "10 • D16",         41: "9 • D16",
+            40: "D20", 38: "D19", 36: "D18", 34: "D17", 32: "D16", 30: "D15",
+            28: "D14", 26: "D13", 24: "D12", 22: "D11", 20: "D10", 18: "D9",
+            16: "D8",  14: "D7",  12: "D6",  10: "D5",  8: "D4",   6: "D3",
+            4: "D2",   2: "D1"
+        };
+
+        const state = {
+            gameType: '501',
+            doubleOut: true,
+            legsToWin: 1,
+            legStarterIdx: 0,
+            players: [
+                { name: 'Player 1', score: 501, legs: 0, lives: 3, eliminated: false, dartsThrown: 0, cricket: { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0 } },
+                { name: 'Player 2', score: 501, legs: 0, lives: 3, eliminated: false, dartsThrown: 0, cricket: { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0 } }
+            ],
+            currentPlayerIdx: 0,
+            currentTurnDarts: [],
+            target21: 21,
+            historyStack: [],
+            quickMult: 1
+        };
+
+        window.onload = function() {
+            renderPlayerInputs();
+            buildNumberMenu();
+            setTheme('broadcast');
+        };
+
+        function getCheckoutRoute(score, dartsLeft, doubleOut) {
+            if (score <= 0 || dartsLeft <= 0) return null;
+            if (score > (doubleOut ? 170 : 180)) return null;
+            if (doubleOut && CHECKOUTS[score]) {
+                const route = CHECKOUTS[score];
+                if (route.split(' • ').length <= dartsLeft) return route;
+            }
+            const finishes = [];
+            if (doubleOut) {
+                for (let n = 20; n >= 1; n--) finishes.push({ label: `D${n}`, val: n * 2 });
+                finishes.push({ label: 'Bull', val: 50 });
+            } else {
+                for (let n = 20; n >= 1; n--) finishes.push({ label: `T${n}`, val: n * 3 });
+                finishes.push({ label: 'Bull', val: 50 });
+                for (let n = 20; n >= 1; n--) finishes.push({ label: `D${n}`, val: n * 2 });
+                finishes.push({ label: '25', val: 25 });
+                for (let n = 20; n >= 1; n--) finishes.push({ label: `${n}`, val: n });
+            }
+            const pool = [];
+            for (let n = 20; n >= 1; n--) pool.push({ label: `T${n}`, val: n * 3 });
+            pool.push({ label: 'Bull', val: 50 });
+            for (let n = 20; n >= 1; n--) pool.push({ label: `D${n}`, val: n * 2 });
+            pool.push({ label: '25', val: 25 });
+            for (let n = 20; n >= 1; n--) pool.push({ label: `${n}`, val: n });
+
+            const d1f = finishes.find(f => f.val === score);
+            if (d1f) return d1f.label;
+            if (dartsLeft < 2) return null;
+            for (const d1 of pool) {
+                const rem = score - d1.val;
+                if (rem <= 0) continue;
+                const d2 = finishes.find(f => f.val === rem);
+                if (d2) return `${d1.label} • ${d2.label}`;
+            }
+            if (dartsLeft < 3) return null;
+            for (const d1 of pool) {
+                const rem1 = score - d1.val;
+                if (rem1 <= 0) continue;
+                for (const d2 of pool) {
+                    const rem2 = rem1 - d2.val;
+                    if (rem2 <= 0) continue;
+                    const d3 = finishes.find(f => f.val === rem2);
+                    if (d3) return `${d1.label} • ${d2.label} • ${d3.label}`;
+                }
+            }
+            return null;
+        }
+
+        function renderBackgroundDartboard(theme = 'broadcast') {
+            const svg = document.getElementById('bgDartboardSvg');
+            if (!svg) return;
+            svg.innerHTML = '';
+
+            const palettes = {
+                broadcast: { outer: '#0f172a', stroke: '#38bdf8', even: '#0f172a', odd: '#f1f5f9', ringA: '#ef4444', ringB: '#10b981', bullOuter: '#10b981', bullInner: '#ef4444', text: '#e2e8f0' },
+                pub:       { outer: '#21180e', stroke: '#d97706', even: '#1a2417', odd: '#f5e6c8', ringA: '#b45309', ringB: '#15803d', bullOuter: '#15803d', bullInner: '#b45309', text: '#fde68a' },
+                neon:      { outer: '#14052e', stroke: '#a855f7', even: '#1e0b42', odd: '#e0f2fe', ringA: '#e879f9', ringB: '#22d3ee', bullOuter: '#22d3ee', bullInner: '#f43f5e', text: '#67e8f9' }
+            };
+            const p = palettes[theme] || palettes.broadcast;
+
+            const outer = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            outer.setAttribute('r', '208');
+            outer.setAttribute('fill', p.outer);
+            outer.setAttribute('stroke', p.stroke);
+            outer.setAttribute('stroke-width', '2');
+            svg.appendChild(outer);
+
+            function sectorPath(rIn, rOut, startDeg, endDeg) {
+                const rad = Math.PI / 180;
+                const x1 = rOut * Math.cos(startDeg * rad), y1 = rOut * Math.sin(startDeg * rad);
+                const x2 = rOut * Math.cos(endDeg * rad), y2 = rOut * Math.sin(endDeg * rad);
+                const x3 = rIn * Math.cos(endDeg * rad), y3 = rIn * Math.sin(endDeg * rad);
+                const x4 = rIn * Math.cos(startDeg * rad), y4 = rIn * Math.sin(startDeg * rad);
+                return `M ${x1} ${y1} A ${rOut} ${rOut} 0 0 1 ${x2} ${y2} L ${x3} ${y3} A ${rIn} ${rIn} 0 0 0 ${x4} ${y4} Z`;
+            }
+
+            BOARD_ORDER.forEach((num, i) => {
+                const startDeg = -99 + i * 18;
+                const endDeg = startDeg + 18;
+                const isEven = i % 2 === 0;
+                const mainFill = isEven ? p.even : p.odd;
+                const ringFill = isEven ? p.ringA : p.ringB;
+
+                [
+                    { rIn: 162, rOut: 178, fill: ringFill },
+                    { rIn: 106, rOut: 162, fill: mainFill },
+                    { rIn: 90,  rOut: 106, fill: ringFill },
+                    { rIn: 18,  rOut: 90,  fill: mainFill }
+                ].forEach(seg => {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('d', sectorPath(seg.rIn, seg.rOut, startDeg, endDeg));
+                    path.setAttribute('fill', seg.fill);
+                    path.setAttribute('stroke', p.stroke);
+                    path.setAttribute('stroke-width', '0.8');
+                    svg.appendChild(path);
+                });
+
+                const midRad = ((startDeg + endDeg) / 2) * (Math.PI / 180);
+                const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                text.setAttribute('x', 193 * Math.cos(midRad));
+                text.setAttribute('y', 193 * Math.sin(midRad) + 4);
+                text.setAttribute('fill', p.text);
+                text.setAttribute('font-size', '13');
+                text.setAttribute('font-weight', '800');
+                text.setAttribute('text-anchor', 'middle');
+                text.textContent = num;
+                svg.appendChild(text);
+            });
+
+            const ob = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            ob.setAttribute('r', '18'); ob.setAttribute('fill', p.bullOuter);
+            svg.appendChild(ob);
+
+            const ib = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+            ib.setAttribute('r', '8'); ib.setAttribute('fill', p.bullInner);
+            svg.appendChild(ib);
+        }
+
+        function setTheme(theme) {
+            document.body.setAttribute('data-theme', theme);
+            renderBackgroundDartboard(theme);
+        }
+
+        function selectGameType(type) {
+            state.gameType = type;
+            document.querySelectorAll('.game-type-btn').forEach(btn => {
+                const isClock = btn.dataset.type === 'Round the Clock';
+                const spanClass = isClock ? ' col-span-2 sm:col-span-2' : '';
+                if (btn.dataset.type === type) {
+                    btn.className = `game-type-btn btn-3d btn-green${spanClass} rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-slate-950 font-black`;
+                } else {
+                    btn.className = `game-type-btn btn-3d btn-slate${spanClass} rounded-2xl py-4 px-3 flex flex-col items-center justify-center gap-1 text-white font-black`;
+                }
+            });
+            document.getElementById('x01Options').style.display = (type === 'Cricket' || type === '21' || type === 'Round the Clock') ? 'none' : 'flex';
+        }
+
+        function toggleDoubleOut() {
+            state.doubleOut = !state.doubleOut;
+            const btn = document.getElementById('toggleDoubleOut');
+            btn.className = state.doubleOut
+                ? 'w-14 h-8 rounded-full bg-emerald-500 p-1 transition-colors flex items-center justify-end shadow-inner'
+                : 'w-14 h-8 rounded-full bg-slate-700 p-1 transition-colors flex items-center justify-start shadow-inner';
+        }
+
+        function selectLegsToWin(count) {
+            state.legsToWin = count;
+            document.querySelectorAll('.legs-btn').forEach(btn => {
+                if (parseInt(btn.dataset.legs, 10) === count) {
+                    btn.className = 'legs-btn px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs transition active:scale-95';
+                } else {
+                    btn.className = 'legs-btn px-3 py-2 rounded-xl bg-slate-800 text-slate-200 font-black text-xs transition active:scale-95';
+                }
+            });
+        }
+
+        function renderPlayerInputs() {
+            const list = document.getElementById('playerInputsList');
+            list.innerHTML = '';
+            document.getElementById('playerCountLabel').textContent = state.players.length;
+            document.getElementById('btnAddPlayer').style.display = state.players.length >= 6 ? 'none' : 'inline-block';
+
+            const icons = ['🎯', '🔥', '⚡', '⭐', '🚀', '👑'];
+            state.players.forEach((p, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2.5';
+                row.innerHTML = `
+                    <span class="w-10 h-10 rounded-2xl bg-white/10 text-lg flex items-center justify-center shrink-0">${icons[idx % icons.length]}</span>
+                    <input type="text" value="${p.name}" oninput="updatePlayerName(${idx}, this.value)" placeholder="Player ${idx + 1}"
+                        class="flex-1 bg-slate-950/80 border-2 border-white/10 focus:border-emerald-400 rounded-2xl px-4 py-3 text-sm font-bold text-white outline-none transition">
+                    ${state.players.length > 1 ? `
+                        <button onclick="removePlayer(${idx})" class="w-10 h-10 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-black flex items-center justify-center transition">✕</button>
+                    ` : ''}
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function addPlayer() {
+            if (state.players.length >= 6) return;
+            state.players.push({
+                name: `Player ${state.players.length + 1}`,
+                score: 501, legs: 0, lives: 3, eliminated: false, dartsThrown: 0,
+                cricket: { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0 }
+            });
+            renderPlayerInputs();
+        }
+
+        function removePlayer(idx) {
+            if (state.players.length <= 1) return;
+            state.players.splice(idx, 1);
+            renderPlayerInputs();
+        }
+
+        function updatePlayerName(idx, val) {
+            state.players[idx].name = val.trim() || `Player ${idx + 1}`;
+        }
+
+        function startGame() {
+            const startScore = (state.gameType === 'Round the Clock') ? 1
+                : (state.gameType === 'Cricket' || state.gameType === '21') ? 0
+                : parseInt(state.gameType, 10);
+
+            state.players.forEach(p => {
+                p.score = startScore;
+                p.legs = 0;
+                p.lives = 3;
+                p.eliminated = false;
+                p.dartsThrown = 0;
+                p.cricket = { 20:0, 19:0, 18:0, 17:0, 16:0, 15:0, 25:0 };
+            });
+            state.currentPlayerIdx = 0;
+            state.legStarterIdx = 0;
+            state.currentTurnDarts = [];
+            state.target21 = 21;
+            state.historyStack = [];
+
+            launchGameView();
+        }
+
+        function launchGameView() {
+            document.getElementById('setupView').classList.add('hidden');
+            document.getElementById('gameView').classList.remove('hidden');
+            document.getElementById('btnUndo').classList.remove('hidden');
+            document.getElementById('btnEndGame').classList.remove('hidden');
+            const starterName = state.players[state.legStarterIdx]?.name || 'Player 1';
+            document.getElementById('headerModeLabel').textContent = state.gameType === '501' || state.gameType === '301'
+                ? `${state.gameType} • ${state.doubleOut ? 'Double Out' : 'Straight Out'}${state.legsToWin > 1 ? ` • First to ${state.legsToWin}` : ''} • ${starterName} starts`
+                : state.gameType;
+
+            updateGameUI();
+        }
+
+        function rematch() {
+            closeModal('winnerModal');
+            startGame();
+        }
+
+        function returnToSetup() {
+            closeModal('winnerModal');
+            closeModal('confirmResetModal');
+            document.getElementById('gameView').classList.add('hidden');
+            document.getElementById('setupView').classList.remove('hidden');
+            document.getElementById('btnUndo').classList.add('hidden');
+            document.getElementById('btnEndGame').classList.add('hidden');
+            document.getElementById('headerModeLabel').textContent = 'Match Setup';
+        }
+
+        function selectHitType(mult) {
+            state.quickMult = mult;
+            const label = mult === 1 ? 'Single' : mult === 2 ? 'Double' : 'Treble';
+            document.getElementById('step2Title').textContent = `Select Number (${label})`;
+            document.getElementById('inputStep1').classList.add('hidden');
+            document.getElementById('inputStep2').classList.remove('hidden');
+            buildNumberMenu();
+        }
+
+        function backToStep1() {
+            document.getElementById('inputStep2').classList.add('hidden');
+            document.getElementById('inputStep1').classList.remove('hidden');
+        }
+
+        function buildNumberMenu() {
+            const grid = document.getElementById('numberMenuGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            const btnStyle = state.quickMult === 2 ? 'btn-green text-slate-950' : state.quickMult === 3 ? 'btn-blue text-slate-950' : 'btn-slate text-white';
+
+            for (let i = 1; i <= 20; i++) {
+                const btn = document.createElement('button');
+                btn.className = `btn-3d ${btnStyle} min-h-[64px] rounded-2xl text-xl font-black`;
+                btn.textContent = i;
+                btn.onclick = () => {
+                    const mult = state.quickMult;
+                    const prefix = mult === 2 ? 'D' : mult === 3 ? 'T' : '';
+                    recordThrow(i * mult, `${prefix}${i}`, i, mult);
+                };
+                grid.appendChild(btn);
+            }
+        }
+
+        function handleCricketScore(player, base, mult) {
+            const valid = [20, 19, 18, 17, 16, 15, 25];
+            if (!valid.includes(base) || mult === 0) return;
+            const currentMarks = player.cricket[base] || 0;
+            const totalMarks = currentMarks + mult;
+            const overflow = Math.max(0, totalMarks - 3);
+            player.cricket[base] = Math.min(3, totalMarks);
+            const opponentsOpen = state.players.some(p => p !== player && (p.cricket[base] || 0) < 3);
+            if (overflow > 0 && opponentsOpen) player.score += overflow * base;
+        }
+
+        function recordThrow(points, label, base, mult = 1) {
+            if (state.currentTurnDarts.length >= 3) {
+                showToast('3 darts thrown — Tap Next Player');
+                return;
+            }
+            state.historyStack.push(JSON.parse(JSON.stringify({
+                players: state.players,
+                currentPlayerIdx: state.currentPlayerIdx,
+                currentTurnDarts: state.currentTurnDarts,
+                target21: state.target21
+            })));
+
+            const player = state.players[state.currentPlayerIdx];
+            player.dartsThrown += 1;
+
+            if (state.gameType === 'Cricket') {
+                handleCricketScore(player, base, mult);
+                state.currentTurnDarts.push({ points, label, base, mult });
+                showToast(`🎯 ${label} recorded`);
+            } else if (state.gameType === '21') {
+                player.score += points;
+                state.currentTurnDarts.push({ points, label, base, mult });
+                showToast(`🔥 ${label} (+${points})`);
+            } else if (state.gameType === 'Round the Clock') {
+                const target = player.score === 21 ? 25 : player.score;
+                if (base === target) {
+                    player.score += 1;
+                    state.currentTurnDarts.push({ points, label, base, mult });
+                    if (player.score > 21) {
+                        updateGameUI();
+                        triggerWin(player);
+                        return;
+                    }
+                    showToast(`✅ Hit ${label}! Next: ${player.score === 21 ? 'BULL' : player.score}`);
+                } else {
+                    state.currentTurnDarts.push({ points: 0, label, base, mult });
+                    showToast(`Need ${target === 25 ? 'BULL' : target}`, true);
+                }
+            } else {
+                const newScore = player.score - points;
+                const isDoubleFinish = (mult === 2 || label === 'BULL');
+                if (newScore < 0 || (state.doubleOut && newScore === 1) || (state.doubleOut && newScore === 0 && !isDoubleFinish)) {
+                    showToast('💥 BUST! Turn reverted', true);
+                    player.score += state.currentTurnDarts.reduce((acc, d) => acc + d.points, 0);
+                    state.currentTurnDarts = [];
+                    nextTurn(true);
+                    return;
+                }
+                player.score = newScore;
+                state.currentTurnDarts.push({ points, label, base, mult });
+                showToast(`🎯 ${label} (${points})`);
+                if (newScore === 0) {
+                    player.legs = (player.legs || 0) + 1;
+                    if (player.legs >= state.legsToWin) {
+                        updateGameUI();
+                        triggerWin(player);
+                        return;
+                    }
+                    // Start next leg and alternate starting player
+                    const startScore = parseInt(state.gameType, 10);
+                    state.players.forEach(p => { p.score = startScore; });
+                    state.currentTurnDarts = [];
+                    state.legStarterIdx = (state.legStarterIdx + 1) % state.players.length;
+                    state.currentPlayerIdx = state.legStarterIdx;
+                    const nextStarter = state.players[state.legStarterIdx].name;
+                    showToast(`🏁 ${player.name} wins leg (${player.legs}/${state.legsToWin})! ${nextStarter} starts next leg`);
+                    updateGameUI();
+                    return;
+                }
+            }
+
+            state.quickMult = 1;
+            updateGameUI();
+        }
+
+        function undoLastThrow() {
+            if (state.historyStack.length === 0) {
+                showToast('Nothing to undo', true);
+                return;
+            }
+            const prev = state.historyStack.pop();
+            state.players = prev.players;
+            state.currentPlayerIdx = prev.currentPlayerIdx;
+            state.currentTurnDarts = prev.currentTurnDarts;
+            state.target21 = prev.target21;
+            updateGameUI();
+            showToast('↩️ Undone');
+        }
+
+        function nextTurn(wasBust = false) {
+            const active = state.players[state.currentPlayerIdx];
+            const turnSum = state.currentTurnDarts.reduce((acc, d) => acc + d.points, 0);
+
+            if (!wasBust && state.gameType === '21') {
+                if (turnSum < state.target21) {
+                    active.lives -= 1;
+                    state.target21 = 21;
+                    if (active.lives <= 0) {
+                        active.eliminated = true;
+                        showToast(`💀 ${active.name} eliminated!`, true);
+                    } else {
+                        showToast(`💔 ${active.name} lost a life`, true);
+                    }
+                    const survivors = state.players.filter(p => !p.eliminated);
+                    if (survivors.length === 1 && state.players.length > 1) {
+                        updateGameUI();
+                        triggerWin(survivors[0]);
+                        return;
+                    }
+                } else {
+                    state.target21 = Math.max(21, turnSum + 1);
+                }
+            }
+
+            state.currentTurnDarts = [];
+            let nextIdx = (state.currentPlayerIdx + 1) % state.players.length;
+            let guard = 0;
+            while (state.players[nextIdx].eliminated && guard < state.players.length) {
+                nextIdx = (nextIdx + 1) % state.players.length;
+                guard++;
+            }
+            state.currentPlayerIdx = nextIdx;
+            updateGameUI();
+        }
+
+        function triggerWin(player) {
+            document.getElementById('winnerName').textContent = `${player.name} Wins!`;
+            const legsInfo = (state.gameType === '501' || state.gameType === '301') && state.legsToWin > 1
+                ? `Won ${player.legs} legs • ${player.dartsThrown} darts thrown`
+                : `Finished in ${player.dartsThrown} darts`;
+            document.getElementById('winnerStats').textContent = legsInfo;
+            openModal('winnerModal');
+        }
+
+        function updateGameUI() {
+            const board = document.getElementById('scoreboard');
+            board.innerHTML = '';
+
+            state.players.forEach((p, idx) => {
+                const isActive = idx === state.currentPlayerIdx;
+                const avg = p.dartsThrown > 0 && (state.gameType === '501' || state.gameType === '301')
+                    ? (((parseInt(state.gameType, 10) - p.score) / p.dartsThrown) * 3).toFixed(1)
+                    : '0.0';
+                const hearts = state.gameType === '21'
+                    ? '❤️'.repeat(Math.max(0, p.lives)) + '🖤'.repeat(Math.max(0, 3 - p.lives))
+                    : '';
+                const clockVal = p.score > 21 ? 'WIN' : p.score === 21 ? 'BULL' : p.score;
+                const isX01 = state.gameType === '501' || state.gameType === '301';
+
+                const card = document.createElement('div');
+                card.className = `rounded-2xl p-3 border-2 transition ${p.eliminated
+                    ? 'bg-slate-950/50 border-white/5 opacity-45'
+                    : isActive
+                        ? 'bg-emerald-500/20 border-emerald-400 shadow-lg shadow-emerald-500/15'
+                        : 'bg-slate-950/60 border-white/10'}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-1">
+                        <p class="text-[11px] font-black truncate ${isActive ? 'text-emerald-300' : 'text-slate-400'}">${isActive ? '🔥 ' : ''}${p.name}</p>
+                        ${isX01 && state.legsToWin > 1 ? `<span class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black text-emerald-300 shrink-0">L:${p.legs || 0}/${state.legsToWin}</span>` : ''}
+                    </div>
+                    <p class="text-2xl font-black text-white tabular-nums mt-0.5">${state.gameType === '21' ? hearts : state.gameType === 'Round the Clock' ? clockVal : p.score}</p>
+                    <div class="flex items-center justify-between gap-1 mt-0.5">
+                        <p class="text-[10px] font-bold text-slate-400">${state.gameType === 'Cricket' || state.gameType === 'Round the Clock' ? `${p.dartsThrown} darts` : state.gameType === '21' ? `Total: ${p.score}` : `Avg: ${avg}`}</p>
+                        ${isX01 && idx === state.legStarterIdx ? `<span class="text-[9px] font-black text-amber-300" title="Started this leg">🪙 1st</span>` : ''}
+                    </div>
+                `;
+                board.appendChild(card);
+            });
+
+            const active = state.players[state.currentPlayerIdx];
+            document.getElementById('activePlayerName').textContent = active.name;
+            if (state.gameType === '21') {
+                document.getElementById('activePlayerScore').textContent = state.target21;
+                document.getElementById('activeScoreLabel').textContent = 'Target to Beat';
+            } else if (state.gameType === 'Round the Clock') {
+                document.getElementById('activePlayerScore').textContent = active.score > 21 ? 'WIN' : active.score === 21 ? 'BULL' : active.score;
+                document.getElementById('activeScoreLabel').textContent = 'Target Number';
+            } else {
+                document.getElementById('activePlayerScore').textContent = active.score;
+                document.getElementById('activeScoreLabel').textContent = state.gameType === 'Cricket' ? 'Points' : 'Remaining';
+            }
+
+            for (let i = 0; i < 3; i++) {
+                const slot = document.getElementById(`dartSlot${i}`);
+                const dart = state.currentTurnDarts[i];
+                if (dart) {
+                    slot.className = 'pop-in min-h-[72px] rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 flex flex-col items-center justify-center';
+                    slot.innerHTML = `<span class="text-[11px] font-black text-emerald-300 uppercase">${dart.label}</span><span class="text-xl font-black text-white">${dart.points}</span>`;
+                } else {
+                    slot.className = 'min-h-[72px] rounded-2xl bg-slate-950/70 border-2 border-white/10 flex flex-col items-center justify-center';
+                    slot.innerHTML = `<span class="text-[11px] font-extrabold text-slate-400 uppercase">Dart ${i + 1}</span><span class="text-base font-black text-slate-500">—</span>`;
+                }
+            }
+
+            const turnSum = state.currentTurnDarts.reduce((acc, d) => acc + d.points, 0);
+            document.getElementById('currentTurnTotal').textContent = turnSum;
+
+            const step1 = document.getElementById('inputStep1');
+            const step2 = document.getElementById('inputStep2');
+            const donePanel = document.getElementById('turnCompletePanel');
+            if (state.currentTurnDarts.length >= 3) {
+                step1.classList.add('hidden');
+                step2.classList.add('hidden');
+                donePanel.classList.remove('hidden');
+                document.getElementById('confirmedTurnScore').textContent = turnSum;
+                document.getElementById('confirmedTurnDarts').textContent = state.currentTurnDarts.map(d => d.label).join(' • ');
+            } else {
+                donePanel.classList.add('hidden');
+                step2.classList.add('hidden');
+                step1.classList.remove('hidden');
+            }
+
+            const checkoutBanner = document.getElementById('checkoutBanner');
+            const isX01 = state.gameType === '501' || state.gameType === '301';
+            const route = isX01 ? getCheckoutRoute(active.score, 3 - state.currentTurnDarts.length, state.doubleOut) : null;
+            if (route) {
+                document.getElementById('checkoutText').textContent = route;
+                checkoutBanner.classList.remove('hidden');
+            } else {
+                checkoutBanner.classList.add('hidden');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const inner = document.getElementById('toastInner');
+            const text = document.getElementById('toastText');
+            if (!toast || !inner || !text) return;
+            text.textContent = msg;
+            inner.className = `px-5 py-3 rounded-2xl bg-slate-900 border-2 shadow-2xl text-sm font-black text-white ${isError ? 'border-rose-500' : 'border-emerald-400'}`;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('opacity-0', '-translate-y-2'), 1600);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    </script>
+</body>
+</html>
