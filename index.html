@@ -263,6 +263,21 @@
             <span id="checkoutText" class="text-2xl sm:text-3xl font-black text-white tracking-wider tabular-nums">T20 • T20 • D20</span>
         </div>
 
+        <!-- Visual Cricket Targets Board (Cricket only) -->
+        <section id="cricketBoard" class="hidden theme-card border rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-xs font-black uppercase tracking-wider theme-accent-text">🏏 Cricket Targets (15–20 & Bull)</p>
+                <div class="flex items-center gap-2 text-[10px] font-bold">
+                    <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-600">Open</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/60">Scoring</span>
+                    <span class="px-2 py-0.5 rounded-full bg-slate-950 text-slate-500 border border-slate-800 line-through">Dead</span>
+                </div>
+            </div>
+            <div id="cricketTargetsGrid" class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </section>
+
         <!-- TWO-STEP MANUAL INPUT MENU -->
         <section class="theme-card border rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
             <!-- Step 1: Hit Type Menu -->
@@ -775,7 +790,10 @@
         function selectHitType(mult) {
             state.quickMult = mult;
             const label = mult === 1 ? 'Single' : mult === 2 ? 'Double' : 'Treble';
-            document.getElementById('step2Title').textContent = `Select Number (${label})`;
+            document.getElementById('step2Title').textContent = state.gameType === 'Cricket'
+                ? `Select Target 15–20 (${label})`
+                : `Select Number (${label})`;
+            buildNumberMenu();
             document.getElementById('inputStep1').classList.add('hidden');
             document.getElementById('inputStep2').classList.remove('hidden');
         }
@@ -789,15 +807,44 @@
             const grid = document.getElementById('numberMenuGrid');
             if (!grid) return;
             grid.innerHTML = '';
+            const isCricket = state.gameType === 'Cricket';
+            const active = state.players[state.currentPlayerIdx];
+
             for (let i = 1; i <= 20; i++) {
                 const btn = document.createElement('button');
-                btn.className = 'btn-chunky min-h-[60px] py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 text-lg font-black text-white';
-                btn.textContent = i;
-                btn.onclick = () => {
-                    const mult = state.quickMult;
-                    const prefix = mult === 2 ? 'D' : mult === 3 ? 'T' : '';
-                    recordThrow(i * mult, `${prefix}${i}`, i, mult);
-                };
+                if (isCricket && i < 15) {
+                    // Numbers 1-14 are not used in Cricket
+                    btn.className = 'min-h-[60px] py-3.5 rounded-2xl bg-slate-950/60 border border-slate-800/80 text-lg font-black text-slate-600 opacity-50';
+                    btn.textContent = i;
+                    btn.onclick = () => {
+                        recordThrow(0, `${i}`, i, 0);
+                    };
+                } else if (isCricket && i >= 15) {
+                    const marks = (active && active.cricket && active.cricket[i]) || 0;
+                    const oppsOpen = state.players.some(p => p !== active && (p.cricket[i] || 0) < 3);
+                    const isDead = marks >= 3 && !oppsOpen;
+                    const isScoring = marks >= 3 && oppsOpen;
+                    const markSym = marks === 0 ? '' : marks === 1 ? ' /' : marks === 2 ? ' X' : ' ⊗';
+                    btn.className = isDead
+                        ? 'min-h-[60px] py-3.5 rounded-2xl bg-slate-950/70 border-2 border-slate-800 text-lg font-black text-slate-500 line-through opacity-60'
+                        : isScoring
+                            ? 'btn-chunky min-h-[60px] py-3.5 rounded-2xl bg-emerald-500/25 hover:bg-emerald-500/35 border-2 border-emerald-400 text-lg font-black text-emerald-200'
+                            : 'btn-chunky min-h-[60px] py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-sky-400/70 text-lg font-black text-white';
+                    btn.textContent = `${i}${markSym}`;
+                    btn.onclick = () => {
+                        const mult = state.quickMult;
+                        const prefix = mult === 2 ? 'D' : mult === 3 ? 'T' : '';
+                        recordThrow(i * mult, `${prefix}${i}`, i, mult);
+                    };
+                } else {
+                    btn.className = 'btn-chunky min-h-[60px] py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 text-lg font-black text-white';
+                    btn.textContent = i;
+                    btn.onclick = () => {
+                        const mult = state.quickMult;
+                        const prefix = mult === 2 ? 'D' : mult === 3 ? 'T' : '';
+                        recordThrow(i * mult, `${prefix}${i}`, i, mult);
+                    };
+                }
                 grid.appendChild(btn);
             }
         }
@@ -1062,6 +1109,39 @@
                 checkoutBanner.classList.remove('hidden');
             } else {
                 checkoutBanner.classList.add('hidden');
+            }
+
+            // Update Visual Cricket Board
+            const cricketBoard = document.getElementById('cricketBoard');
+            const cricketGrid = document.getElementById('cricketTargetsGrid');
+            if (state.gameType === 'Cricket' && cricketBoard && cricketGrid) {
+                cricketBoard.classList.remove('hidden');
+                cricketGrid.innerHTML = '';
+                const targets = [20, 19, 18, 17, 16, 15, 25];
+                targets.forEach(num => {
+                    const marks = (active.cricket && active.cricket[num]) || 0;
+                    const oppsOpen = state.players.some(p => p !== active && (p.cricket[num] || 0) < 3);
+                    const isDead = marks >= 3 && !oppsOpen;
+                    const isScoring = marks >= 3 && oppsOpen;
+                    const label = num === 25 ? 'BULL' : num;
+                    const sym = marks === 0 ? '—' : marks === 1 ? '/' : marks === 2 ? 'X' : '⊗';
+                    const statusText = isDead ? 'Closed' : isScoring ? 'Scoring' : `${marks}/3`;
+
+                    const tile = document.createElement('div');
+                    tile.className = `rounded-2xl p-2.5 border-2 text-center transition ${isDead
+                        ? 'bg-slate-950/70 border-slate-800 opacity-55'
+                        : isScoring
+                            ? 'bg-emerald-500/20 border-emerald-400 shadow-lg'
+                            : 'bg-slate-900/85 border-slate-700'}`;
+                    tile.innerHTML = `
+                        <div class="text-xs font-black ${isDead ? 'text-slate-500 line-through' : isScoring ? 'text-emerald-300' : 'text-white'}">${label}</div>
+                        <div class="text-2xl font-black leading-tight my-0.5 ${isDead ? 'text-slate-500' : isScoring ? 'text-emerald-400' : marks > 0 ? 'text-sky-300' : 'text-slate-600'}">${sym}</div>
+                        <div class="text-[10px] font-bold ${isDead ? 'text-slate-500' : isScoring ? 'text-emerald-300' : 'text-slate-400'}">${statusText}</div>
+                    `;
+                    cricketGrid.appendChild(tile);
+                });
+            } else if (cricketBoard) {
+                cricketBoard.classList.add('hidden');
             }
         }
 
